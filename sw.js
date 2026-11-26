@@ -1,5 +1,5 @@
 // AI Dictionary service worker — bump CACHE_VERSION when you change icons/app files
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const CACHE = 'ai-dict-' + CACHE_VERSION;
 const SHELL = [
   './',
