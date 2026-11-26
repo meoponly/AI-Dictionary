@@ -4,7 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1">
     <title>AI Dictionary</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22%230284c7%22><path d=%22M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25%22/></svg>">
+    <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
     <!-- PWA -->
     <link rel="manifest" href="manifest.json">
@@ -29,6 +30,22 @@
             --primary-blue: #2563eb;
             --font-display: 'Sora', -apple-system, sans-serif;
             --font-sans: 'Plus Jakarta Sans', -apple-system, sans-serif;
+        }
+
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        button, a, [role="button"], .speak-btn, .expand-btn, .icon-btn, .scan-btn, .text-ai-btn {
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        button:focus, button:focus-visible, a:focus {
+            outline: none;
         }
 
         body {
@@ -108,7 +125,7 @@
             background: #eff6ff;
             border: 1px solid #bfdbfe;
             color: #1d4ed8;
-            padding: 10px 18px;
+            padding: 10px 12px;
             border-radius: 12px;
             font-weight: 700;
             font-family: var(--font-sans);
@@ -117,6 +134,7 @@
             transition: all 0.2s ease;
             display: flex;
             align-items: center;
+            justify-content: center;
             gap: 6px;
         }
 
@@ -890,12 +908,11 @@
     <div class="navbar">
         <h1>AI Dictionary</h1>
         <div class="nav-right">
-            <button class="scan-btn" onclick="triggerCameraCapture()" title="Scan textbook or notebook pages with camera">
+            <button class="scan-btn" onclick="triggerCameraCapture()" title="Scan page" aria-label="Scan page">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z" />
                     <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM18.75 10.5h.008v.008h-.008V10.5Z" />
                 </svg>
-                Scan Page
             </button>
             <button class="text-ai-btn" onclick="toggleModal(true)">Ask AI</button>
             <button class="icon-btn" id="historyBtn" onclick="toggleHistory()" title="View History Logs">
@@ -909,7 +926,7 @@
 
 <div class="container">
     <div id="workspace">
-        <p class="no-data" id="emptyState">No words loaded yet. Tap Scan Page to take a photo of a textbook page, or use Ask AI!</p>
+        <p class="no-data" id="emptyState">No words loaded yet. Tap the camera icon to take a photo of a textbook page, or use Ask AI!</p>
     </div>
 </div>
 
@@ -1016,12 +1033,12 @@
     const DEFAULT_KEY = 'AIzaSyB-0QL6-2RnR8YvctO8lhf2Gy19z5hD18A';
     const GEMINI_TEXT_MODEL = 'gemini-2.5-flash-lite';
     const GEMINI_VISION_MODEL = 'gemini-2.5-flash';
-    const SCAN_API_MAX_DIM = 1536;
-    const SCAN_API_JPEG_QUALITY = 0.82;
+    const SCAN_API_MAX_DIM = 1280;
+    const SCAN_API_JPEG_QUALITY = 0.75;
     const API_REQUEST_TIMEOUT_MS = 45000;
     const FAST_GEN_CONFIG = {
         temperature: 0.1,
-        maxOutputTokens: 3072,
+        maxOutputTokens: 2048,
         thinkingConfig: { thinkingBudget: 0 }
     };
 
@@ -1425,7 +1442,7 @@
     }
 
     // ─── Core API call ────────────────────────────────────────────────────────
-    async function callGemini(apiKey, prompt, systemInstruction, imagePart = null) {
+    async function callGemini(apiKey, prompt, systemInstruction, imagePart = null, maxTokens = 0) {
         const userParts = [{ text: prompt }];
         if (imagePart) {
             userParts.push({
@@ -1450,7 +1467,7 @@
                     body: JSON.stringify({
                         systemInstruction: { parts: [{ text: systemInstruction }] },
                         contents: [{ role: 'user', parts: userParts }],
-                        generationConfig: FAST_GEN_CONFIG
+                        generationConfig: maxTokens ? { ...FAST_GEN_CONFIG, maxOutputTokens: maxTokens } : FAST_GEN_CONFIG
                     })
                 }
             );
@@ -1485,7 +1502,7 @@
     // ─── API Rotation Logic ───────────────────────────────────────────────────
     // Round-robin by least recently used key. Failed keys get a short cooldown,
     // then automatically re-enter rotation so old keys are reused after quota resets.
-    async function callGeminiWithRotation(userPrompt, systemInstruction, imagePart = null) {
+    async function callGeminiWithRotation(userPrompt, systemInstruction, imagePart = null, maxTokens = 0) {
         const keys = loadKeys();
         if (keys.length === 0) throw new Error('No API keys configured.');
 
@@ -1501,7 +1518,7 @@
             const now = Date.now();
 
             try {
-                const result = await callGemini(key, userPrompt, systemInstruction, imagePart);
+                const result = await callGemini(key, userPrompt, systemInstruction, imagePart, maxTokens);
 
                 states[keyIdx].lastUsed = now;
                 states[keyIdx].lastFailed = 0;
@@ -1563,7 +1580,7 @@ If nothing found: [No Words Found] None*None-कोणतेही शब्द 
         startLoadingStatus(submitBtn);
 
         try {
-            const aiText = await callGeminiWithRotation(userPrompt, VOCAB_SYSTEM_INSTRUCTION);
+            const aiText = await callGeminiWithRotation(userPrompt, VOCAB_SYSTEM_INSTRUCTION, null, 2048);
             parseAndSaveRawData(aiText);
             document.getElementById('aiPromptInput').value = '';
             toggleModal(false);
@@ -1598,7 +1615,7 @@ If nothing found: [No Words Found] None*None-कोणतेही शब्द 
             const aiText = await callGeminiWithRotation(
                 userPrompt,
                 SCAN_SYSTEM_INSTRUCTION,
-                { base64: scanImageData, mimeType: scanImageMime }
+                { base64: scanImageData, mimeType: scanImageMime }, 2560
             );
 
             if (/\[No Words Found\]/i.test(aiText)) {
@@ -1861,6 +1878,19 @@ Word|PartOfSpeech|MarathiExplanation|EnglishSynonym1,EnglishSynonym2,EnglishSyno
 
     // Enrich every word in a session in the background, one batched AI call.
     // Cards render instantly; expand buttons light up once this resolves.
+    // Word-level cache: a word already explained once never hits the API again.
+    function loadEnrichCache() {
+        try { return JSON.parse(localStorage.getItem('enrich_cache')) || {}; }
+        catch (e) { return {}; }
+    }
+    function saveEnrichCache(cache) {
+        try {
+            const keys = Object.keys(cache);
+            if (keys.length > 3000) keys.slice(0, keys.length - 3000).forEach(k => delete cache[k]);
+            localStorage.setItem('enrich_cache', JSON.stringify(cache));
+        } catch (e) { /* storage full — ignore */ }
+    }
+
     async function enrichSessionWords(session) {
         const wordsNeedingEnrich = session.words
             .map((w, idx) => ({ w, idx }))
@@ -1868,19 +1898,36 @@ Word|PartOfSpeech|MarathiExplanation|EnglishSynonym1,EnglishSynonym2,EnglishSyno
 
         if (wordsNeedingEnrich.length === 0) return;
 
-        try {
-            const prompt = buildEnrichPrompt(wordsNeedingEnrich.map(x => x.w));
-            const aiText = await callGeminiWithRotation(prompt, ENRICH_SYSTEM_INSTRUCTION);
-            const parsed = parseEnrichResponse(aiText, wordsNeedingEnrich.map(x => x.w));
+        // Serve cached words instantly, only send the rest to the API
+        const cache = loadEnrichCache();
+        const toFetch = [];
+        wordsNeedingEnrich.forEach(item => {
+            const hit = cache[item.w.eng.toLowerCase()];
+            if (hit) {
+                saveSessionEnrich(session.id, item.idx, hit);
+                applyEnrichToCard(session.id, item.idx, hit);
+            } else {
+                toFetch.push(item);
+            }
+        });
+        if (toFetch.length === 0) return;
 
-            wordsNeedingEnrich.forEach(({ idx }, i) => {
+        try {
+            const prompt = buildEnrichPrompt(toFetch.map(x => x.w));
+            const maxTokens = Math.min(3072, 200 + toFetch.length * 160);
+            const aiText = await callGeminiWithRotation(prompt, ENRICH_SYSTEM_INSTRUCTION, null, maxTokens);
+            const parsed = parseEnrichResponse(aiText, toFetch.map(x => x.w));
+
+            toFetch.forEach(({ w, idx }, i) => {
                 const enrichData = parsed[i] || 'FAILED';
+                if (enrichData !== 'FAILED') cache[w.eng.toLowerCase()] = enrichData;
                 saveSessionEnrich(session.id, idx, enrichData);
                 applyEnrichToCard(session.id, idx, enrichData);
             });
+            saveEnrichCache(cache);
         } catch (err) {
             console.warn('Enrichment failed:', err.message);
-            wordsNeedingEnrich.forEach(({ idx }) => {
+            toFetch.forEach(({ idx }) => {
                 saveSessionEnrich(session.id, idx, 'FAILED');
                 applyEnrichToCard(session.id, idx, 'FAILED');
             });
@@ -1898,43 +1945,35 @@ Word|PartOfSpeech|MarathiExplanation|EnglishSynonym1,EnglishSynonym2,EnglishSyno
     }
 
     // ─── Speech ───────────────────────────────────────────────────────────────
-    let _currentAudio = null;
-    async function speakWord(word) {
-        if (_currentAudio) {
-            _currentAudio.pause();
-            _currentAudio = null;
-        }
-        window.speechSynthesis && window.speechSynthesis.cancel();
-
-        // Google Translate TTS — consistent female voice, same every time
-        const gttsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(word)}&tl=en&client=tw-ob&ttsspeed=0.8`;
-        try {
-            _currentAudio = new Audio(gttsUrl);
-            _currentAudio.volume = 1.0;
-            await _currentAudio.play();
-            return;
-        } catch(e) {
-            // Google TTS blocked (CORS) — fall through to speechSynthesis
-        }
-
-        // Fallback: speechSynthesis — pick a consistent female voice
+    // Uses the device's built-in voice: starts instantly, no network round-trip.
+    let _ttsVoice = null;
+    function pickTtsVoice() {
         if (!window.speechSynthesis) return;
+        const voices = window.speechSynthesis.getVoices();
+        if (!voices.length) return;
+        _ttsVoice =
+            voices.find(v => /female|zira|susan|hazel|samantha|karen|moira|tessa/i.test(v.name) && v.lang.startsWith('en'))
+            || voices.find(v => v.lang === 'en-US')
+            || voices.find(v => v.lang.startsWith('en'))
+            || null;
+    }
+    if (window.speechSynthesis) {
+        pickTtsVoice();                                  // warm up voices at startup
+        window.speechSynthesis.onvoiceschanged = pickTtsVoice;
+    }
+
+    function speakWord(word) {
+        const synth = window.speechSynthesis;
+        if (!synth) return;
+        if (synth.speaking || synth.pending) synth.cancel();
         const utterance = new SpeechSynthesisUtterance(word);
-        const trySpeak = () => {
-            const voices = window.speechSynthesis.getVoices();
-            // Priority: female English voices
-            const femaleVoice = voices.find(v => /female|zira|susan|hazel|samantha|karen|moira|tessa/i.test(v.name) && v.lang.startsWith('en'))
-                || voices.find(v => v.lang === 'en-US')
-                || voices.find(v => v.lang.startsWith('en'));
-            if (femaleVoice) utterance.voice = femaleVoice;
-            utterance.lang   = 'en-US';
-            utterance.volume = 1.0;
-            utterance.rate   = 0.82;
-            utterance.pitch  = 1.1;
-            window.speechSynthesis.speak(utterance);
-        };
-        if (window.speechSynthesis.getVoices().length) trySpeak();
-        else window.speechSynthesis.onvoiceschanged = trySpeak;
+        if (!_ttsVoice) pickTtsVoice();
+        if (_ttsVoice) utterance.voice = _ttsVoice;
+        utterance.lang   = _ttsVoice ? _ttsVoice.lang : 'en-US';
+        utterance.volume = 1.0;
+        utterance.rate   = 0.9;
+        utterance.pitch  = 1.0;
+        synth.speak(utterance);
     }
 
     // ─── History drawer ───────────────────────────────────────────────────────
