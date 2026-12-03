@@ -1,6 +1,6 @@
-// AI Dictionary service worker — bump CACHE_VERSION when you change icons/app files
-const CACHE_VERSION = 'v2';
-const CACHE = 'ai-dict-' + CACHE_VERSION;
+// AI Dictionary + Quiz service worker — bump CACHE_VERSION when you change icons/app files
+const CACHE_VERSION = 'v3';
+const CACHE = 'ai-study-' + CACHE_VERSION;
 const SHELL = [
   './',
   './index.html',
@@ -44,7 +44,7 @@ self.addEventListener('fetch', (e) => {
   // Everything else (icons, fonts, manifest): cache first
   e.respondWith(
     caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-      if (res.ok && (url.origin === location.origin || url.hostname.endsWith('gstatic.com') || url.hostname.endsWith('googleapis.com'))) {
+      if (res.ok && (url.origin === location.origin || url.hostname.endsWith('gstatic.com') || url.hostname.endsWith('googleapis.com') || url.hostname === 'cdn.jsdelivr.net')) {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(req, copy));
       }
