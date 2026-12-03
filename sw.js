@@ -1,5 +1,5 @@
 // AI Dictionary + Quiz service worker — bump CACHE_VERSION when you change icons/app files
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v4';
 const CACHE = 'ai-study-' + CACHE_VERSION;
 const SHELL = [
   './',
