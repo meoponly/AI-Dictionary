@@ -17,7 +17,7 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@400;500;600;700&family=Caveat:wght@500&display=swap" rel="stylesheet">
 
     <style>
         :root {
@@ -1244,6 +1244,17 @@
         .hist-del svg { width: 18px; height: 18px; }
         .hist-del:hover { color: #ef4444; background: rgba(239,68,68,.1); }
 
+    
+        /* v4: key rows, photo thumbnails */
+        .api-tags-list { max-height: 230px; }
+        .api-tag.full { flex-direction: column; align-items: stretch; gap: 4px; cursor: pointer; transition: transform .15s, filter .15s; }
+        .api-tag .key-top { display: flex; justify-content: space-between; gap: 8px; }
+        .api-tag .key-full { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .68rem; font-weight: 500; word-break: break-all; line-height: 1.35; opacity: .85; }
+        .api-tag.copied { filter: brightness(1.15); transform: scale(.985); }
+        .qz-thumbs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; }
+        .qz-thumb { position: relative; flex: 0 0 auto; }
+        .qz-thumb img { height: 110px; border-radius: 10px; border: 1px solid var(--border-soft); display: block; }
+        .qz-thumb button { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: rgba(0,0,0,.65); color: #fff; font-size: 14px; line-height: 1; cursor: pointer; padding: 0; }
     </style>
 </head>
 <body>
@@ -1364,7 +1375,7 @@
 <div class="modal-overlay" id="qzOverlay" onclick="if (event.target === this) closeQuizModal()">
     <div class="modal-card qz-modal" style="max-width: 560px;">
         <div class="modal-header">
-            <h3>Make a quiz from this page</h3>
+            <h3>Make a quiz from your photos</h3>
             <button class="icon-btn" style="width:32px; height:32px; border-radius:8px;" onclick="closeQuizModal()" aria-label="Close">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:16px; height:16px;">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
@@ -1372,16 +1383,16 @@
             </button>
         </div>
 
-        <div class="scan-dropzone has-image" style="cursor:default;">
-            <img id="qzPreview" class="scan-preview" alt="Scanned page preview">
+        <div style="margin-bottom:6px;">
+            <div id="qzThumbs" class="qz-thumbs"></div>
         </div>
-        <input type="file" id="qzFileInput" accept="image/*">
+        <input type="file" id="qzFileInput" accept="image/*" multiple>
         <input type="file" id="qzCameraInput" accept="image/*" capture="environment">
-        <input type="file" id="qzCheckInput" accept="image/*">
+        <input type="file" id="qzCheckInput" accept="image/*" multiple>
 
         <div class="scan-actions">
-            <button type="button" class="secondary-btn" onclick="$('qzFileInput').click()">Upload photo</button>
-            <button type="button" class="secondary-btn" onclick="$('qzCameraInput').click()">Retake photo</button>
+            <button type="button" class="secondary-btn" onclick="$('qzFileInput').click()">Add photos</button>
+            <button type="button" class="secondary-btn" onclick="$('qzCameraInput').click()">Take photo</button>
         </div>
 
         <label class="qz-label" for="qzCommand">Instruction (optional)</label>
@@ -1961,7 +1972,7 @@
     }
 
     function onScanClick() {
-        if (currentMode === 'quiz') $('qzCameraInput').click();
+        if (currentMode === 'quiz') { if ($('qzOverlay').style.display !== 'flex') qz.scans = []; $('qzCameraInput').click(); }
         else triggerCameraCapture();
     }
 
@@ -2007,16 +2018,10 @@
 
             const row = document.createElement('div');
             row.className = 'api-tag' + (isNext ? ' active' : '');
-            row.innerHTML = `<span style="flex:1;">${isNext ? '● ' : ''}Key ${i + 1} (${escapeHtml(masked)})</span><span style="font-size:0.72rem; opacity:0.75;">${label}</span>`;
-            if (keys.length > 1) {
-                const rm = document.createElement('button');
-                rm.className = 'key-remove';
-                rm.type = 'button';
-                rm.title = 'Remove key';
-                rm.textContent = '×';
-                rm.onclick = () => removeKey(key);
-                row.appendChild(rm);
-            }
+            row.classList.add('full');
+            row.title = 'Tap to copy';
+            row.innerHTML = `<div class="key-top"><span>${isNext ? '● ' : ''}Key ${i + 1}</span><span style="font-size:0.72rem; opacity:0.75;">${label}</span></div><div class="key-full">${escapeHtml(key)}</div>`;
+            row.onclick = () => copyKey(key, row);
             box.appendChild(row);
         });
     }
@@ -2042,10 +2047,17 @@
         input.value = '';
     }
 
-    function removeKey(key) {
-        const keys = loadKeys().filter(k => k !== key);
-        if (keys.length) saveKeys(keys); else localStorage.removeItem(KEYS_LS);
-        renderApiTags();
+    function copyKey(key, row) {
+        const done = () => { row.classList.add('copied'); setTimeout(() => row.classList.remove('copied'), 450); };
+        const fallback = () => {
+            const t = document.createElement('textarea');
+            t.value = key; t.style.cssText = 'position:fixed;opacity:0;height:1px;';
+            document.body.appendChild(t); t.select();
+            try { document.execCommand('copy'); done(); } catch (e) { /* ignore */ }
+            t.remove();
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(key).then(done, fallback);
+        else fallback();
     }
 
     function resetAllKeyCooldowns() {
@@ -2063,7 +2075,7 @@
     let quizzes = [];
     let qzReady = false;
     let qzRenderToken = 0;
-    const qz = { activeId: null, scan: null, chip: '', count: 5, format: 'quiz', play: null, checkingId: null };
+    const qz = { activeId: null, scans: [], chip: '', count: 5, format: 'quiz', play: null, checkingId: null };
     const memSheets = {};
 
     // ─── Sheet image storage (IndexedDB — localStorage can't hold page images) ───
@@ -2125,7 +2137,7 @@
             localStorage.setItem(QZ_KEY, JSON.stringify(quizzes));
             return true;
         } catch (e) {
-            notify('Storage is full. Delete old quizzes from History.', 5000);
+            notify('Storage is full on this device, so the latest quiz could not be saved.', 5000);
             return false;
         }
     }
@@ -2281,16 +2293,16 @@
 
     function wireQuizControls() {
         const onPick = async (e) => {
-            const f = e.target.files && e.target.files[0];
+            const fs = Array.from(e.target.files || []);
             e.target.value = '';
-            if (f) await setQuizImage(f);
+            if (fs.length) await setQuizImages(fs);
         };
         $('qzCameraInput').onchange = onPick;
         $('qzFileInput').onchange = onPick;
         $('qzCheckInput').onchange = async (e) => {
-            const f = e.target.files && e.target.files[0];
+            const fs = Array.from(e.target.files || []);
             e.target.value = '';
-            if (f) await checkAnswersFromPhoto(f);
+            if (fs.length) await checkAnswersFromPhoto(fs);
         };
 
         document.querySelectorAll('#qzChips .qz-chip').forEach(chip => {
@@ -2344,26 +2356,40 @@
     }
 
     // ─── Scan → modal ───────────────────────────────────────────────────────
-    async function setQuizImage(file) {
-        if (!file.type.startsWith('image/')) { notify('Please choose an image file (JPG, PNG or WebP).'); return; }
-        if (file.size > 20 * 1024 * 1024) { notify('That photo is too large. Use one under 20 MB.'); return; }
-        try {
-            const img = await loadImageFile(file);
-            qz.scan = compressImageSource(img, img.naturalWidth, img.naturalHeight);
-            $('qzPreview').src = qz.scan.dataUrl;
-            openQuizModal();
-        } catch (e) {
-            notify('Could not read that image. Try another photo.');
+    const QZ_MAX_PHOTOS = 6;
+    async function setQuizImages(files) {
+        const list = files.filter(f => f.type.startsWith('image/'));
+        if (!list.length) { notify('Please choose image files (JPG, PNG or WebP).'); return; }
+        for (const f of list) {
+            if (qz.scans.length >= QZ_MAX_PHOTOS) { notify(`Up to ${QZ_MAX_PHOTOS} photos at a time.`); break; }
+            if (f.size > 20 * 1024 * 1024) { notify('A photo over 20 MB was skipped.'); continue; }
+            try {
+                const img = await loadImageFile(f);
+                qz.scans.push(compressImageSource(img, img.naturalWidth, img.naturalHeight));
+            } catch (e) { notify('Could not read one of the images.'); }
         }
+        renderThumbs();
+        if (qz.scans.length) openQuizModal();
+    }
+
+    function renderThumbs() {
+        $('qzThumbs').innerHTML = qz.scans.map((s, i) =>
+            `<div class="qz-thumb"><img src="${s.dataUrl}" alt="Photo ${i + 1}"><button type="button" aria-label="Remove photo" onclick="removeQuizImage(${i})">×</button></div>`).join('');
+    }
+
+    function removeQuizImage(i) {
+        qz.scans.splice(i, 1);
+        renderThumbs();
+        if (!qz.scans.length) closeQuizModal();
     }
 
     function openQuizModal() { $('qzOverlay').style.display = 'flex'; }
     function closeQuizModal() { $('qzOverlay').style.display = 'none'; }
 
     function resetQuizModal() {
-        qz.scan = null;
+        qz.scans = [];
         qz.chip = '';
-        $('qzPreview').removeAttribute('src');
+        renderThumbs();
         $('qzCommand').value = '';
         $('qzCustom').value = '';
         document.querySelectorAll('#qzChips .qz-chip').forEach(c => c.classList.remove('on'));
@@ -2375,7 +2401,7 @@
 Rules: an MCQ has exactly 4 distinct options. Use "integer" only when the answer is naturally one number (no units, no fractions). Questions are original, self-contained, unambiguous and short. No explanations. Write math in LaTeX inside $...$ and escape backslashes for JSON.`;
 
     async function fetchQuizFromImage(count, command, chip, signal) {
-        const prompt = `Write exactly ${count} questions based on this page.`
+        const prompt = `Write exactly ${count} questions based on ${qz.scans.length > 1 ? 'these ' + qz.scans.length + ' pages together' : 'this page'}.`
             + (command ? ` Instruction: ${command}.` : '')
             + (chip ? ` ${chip}.` : '');
         const config = {
@@ -2387,7 +2413,7 @@ Rules: an MCQ has exactly 4 distinct options. Use "integer" only when the answer
         for (let attempt = 0; attempt < 2; attempt++) {
             const data = await callGemini({
                 model: VISION_MODEL,
-                parts: [{ text: prompt }, { inline_data: { mime_type: qz.scan.mimeType, data: qz.scan.base64 } }],
+                parts: [{ text: prompt }, ...qz.scans.map(s => ({ inline_data: { mime_type: s.mimeType, data: s.base64 } }))],
                 system: QZ_SYSTEM,
                 config,
                 signal
@@ -2413,11 +2439,67 @@ Rules: an MCQ has exactly 4 distinct options. Use "integer" only when the answer
         });
     }
 
-    async function generateSheets(questions, job) {
+    function plainMath(s) {
+        const sup = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹', '+': '⁺', '-': '⁻', n: 'ⁿ' };
+        const gr = { theta: 'θ', alpha: 'α', beta: 'β', pi: 'π', mu: 'μ', lambda: 'λ', omega: 'ω', Delta: 'Δ', sigma: 'σ', rho: 'ρ' };
+        return String(s).replace(/\$\$?([^$]+)\$\$?/g, '$1')
+            .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, '($1)/($2)')
+            .replace(/\\sqrt\{([^{}]*)\}/g, '√($1)')
+            .replace(/\\times/g, '×').replace(/\\cdot/g, '·').replace(/\\(?:le|leq)\b/g, '≤').replace(/\\(?:ge|geq)\b/g, '≥')
+            .replace(/\\(theta|alpha|beta|pi|mu|lambda|omega|Delta|sigma|rho)\b/g, (m, g) => gr[g])
+            .replace(/\^\{?([0-9+\-n])\}?/g, (m, d) => sup[d])
+            .replace(/_\{?([0-9])\}?/g, (m, d) => '₀₁₂₃₄₅₆₇₈₉'[d])
+            .replace(/[{}\\]/g, '');
+    }
+
+    // Draws ruled-notebook pages with handwriting-style text — no AI needed, so it never fails.
+    async function drawSheetPages(questions, title) {
+        try { await document.fonts.load('36px Caveat'); } catch (e) { /* falls back to cursive */ }
+        const W = 1240, H = 1754, LH = 56, TOP = 150, LEFT = 140, RIGHT = W - 90, BOT = H - 90;
+        const font = '36px Caveat, "Segoe Print", "Bradley Hand", cursive';
+        const pages = [];
+        let cv, ctx, y;
+        const newPage = () => {
+            cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+            ctx = cv.getContext('2d');
+            ctx.fillStyle = '#fdfcf8'; ctx.fillRect(0, 0, W, H);
+            ctx.strokeStyle = '#bcd3ea'; ctx.lineWidth = 2;
+            for (let ly = TOP; ly < H - 40; ly += LH) { ctx.beginPath(); ctx.moveTo(0, ly + 12); ctx.lineTo(W, ly + 12); ctx.stroke(); }
+            ctx.strokeStyle = '#e8a0a0'; ctx.beginPath(); ctx.moveTo(LEFT - 40, 0); ctx.lineTo(LEFT - 40, H); ctx.stroke();
+            ctx.font = font; ctx.fillStyle = '#1b2a5c';
+            y = TOP; pages.push(cv);
+        };
+        const line = (text, indent) => {
+            if (y > BOT) newPage();
+            ctx.save(); ctx.translate(LEFT + indent, y + Math.random() * 3 - 1.5); ctx.rotate(Math.random() * 0.006 - 0.003);
+            ctx.fillText(text, 0, 0); ctx.restore(); y += LH;
+        };
+        const wrap = (text, indent) => {
+            const max = RIGHT - LEFT - indent;
+            let cur = '';
+            text.split(/\s+/).forEach(w => {
+                const t = cur ? cur + ' ' + w : w;
+                if (cur && ctx.measureText(t).width > max) { line(cur, indent); cur = w; } else cur = t;
+            });
+            if (cur) line(cur, indent);
+        };
+        newPage();
+        wrap(plainMath(title || 'Practice questions'), 0);
+        y += LH;
+        questions.forEach((q, i) => {
+            wrap(`Q${i + 1}. ${plainMath(q.question)}`, 0);
+            if (q.type === 'mcq') q.options.forEach((o, oi) => wrap(`(${String.fromCharCode(65 + oi)}) ${plainMath(o)}`, 50));
+            y += LH;
+        });
+        return pages.map(c => c.toDataURL('image/jpeg', 0.88));
+    }
+
+    async function generateSheets(questions, job, title) {
         const per = 5;
         const pages = Math.ceil(questions.length / per);
         const out = [];
-        for (let p = 0; p < pages; p++) {
+        let ai = true, why = '';
+        for (let p = 0; p < pages && ai; p++) {
             job.step(`Writing page ${p + 1} of ${pages}…`, 'Handwriting every question by hand');
             job.progress(p / pages);
             const block = questions.slice(p * per, p * per + per).map((q, i) => {
@@ -2427,23 +2509,30 @@ Rules: an MCQ has exactly 4 distinct options. Use "integer" only when the answer
                 return `Q${p * per + i + 1}. ${q.question}${opts}`;
             }).join('\n\n');
             const prompt = `Create a realistic vertical A4 white notebook page with neat dark-blue/black ballpoint pen human handwriting of these exam questions. Clean spacing, clear math symbols, high contrast, no clutter or watermarks:\n\n${block}`;
-            const data = await callGemini({
-                model: IMAGE_MODEL,
-                parts: [{ text: prompt }],
-                config: { responseModalities: ['IMAGE'] },
-                timeout: 90000,
-                signal: job.signal
-            });
-            const img = extractImages(data)[0];
-            if (!img) throw new Error('No image came back for page ' + (p + 1));
-            out.push(await imageToJpeg(img));
+            try {
+                const data = await callGemini({ model: IMAGE_MODEL, parts: [{ text: prompt }], config: { responseModalities: ['IMAGE'] }, timeout: 60000, signal: job.signal });
+                const img = extractImages(data)[0];
+                if (!img) throw new Error('No image came back.');
+                out.push(await imageToJpeg(img));
+            } catch (e) {
+                if (e.cancelled) throw e;
+                ai = false;
+                why = humanError(e);
+            }
+        }
+        if (!ai) {
+            job.step('Handwriting the pages…', 'Using the built-in notebook writer');
+            const drawn = await drawSheetPages(questions, title);
+            notify('The AI page writer is unavailable (' + String(why).slice(0, 90) + '), so the pages were handwritten by the built-in writer instead.', 6500);
+            job.progress(1);
+            return drawn;
         }
         job.progress(1);
         return out;
     }
 
     async function generateQuiz() {
-        if (!qz.scan) { notify('Take or upload a photo first.'); return; }
+        if (!qz.scans.length) { notify('Take or upload a photo first.'); return; }
         let count = qz.count;
         const custom = $('qzCustom').value.trim();
         if (custom) {
@@ -2469,7 +2558,7 @@ Rules: an MCQ has exactly 4 distinct options. Use "integer" only when the answer
             if (wantSheets) {
                 job.setSteps(['Sharpening the pen…'], 'Preparing your handwritten pages');
                 try {
-                    sheets = await generateSheets(questions, job);
+                    sheets = await generateSheets(questions, job, title);
                     format = 'image';
                 } catch (e) {
                     if (e.cancelled) throw e;
@@ -2505,7 +2594,7 @@ Rules: an MCQ has exactly 4 distinct options. Use "integer" only when the answer
         } catch (err) {
             job.done();
             reportAiError(err);
-            if (qz.scan) openQuizModal();
+            if (qz.scans.length) openQuizModal();
         }
     }
 
@@ -2589,6 +2678,10 @@ Rules: an MCQ has exactly 4 distinct options. Use "integer" only when the answer
                     <span>${att.via === 'photo' ? 'Checked from your photo' : 'Total time ' + fmtDuration(att.totalTimeSec)}</span>
                     <span>Correct ${att.score} · Wrong ${wrong}</span>
                 </div>
+                ${(() => {
+                    const m = quiz.questions.map((q, i) => isCorrect(q, String((att.userAnswers || [])[i] == null ? '' : att.userAnswers[i]).trim()) ? 0 : i + 1).filter(Boolean);
+                    return m.length ? `<div class="qz-summary"><span>Mistakes in: ${m.map(n => 'Q' + n).join(', ')}</span></div>` : '<div class="qz-summary"><span>No mistakes — perfect score!</span></div>';
+                })()}
                 <div class="qz-actions">
                     <button type="button" class="submit-btn" onclick="startQuizAttempt('${quiz.id}')">Reattempt</button>
                     ${isImg ? `<button type="button" class="ghost-btn" onclick="triggerCheckAnswers('${quiz.id}')">Check with photo</button>` : ''}
@@ -2768,18 +2861,20 @@ Rules: an MCQ has exactly 4 distinct options. Use "integer" only when the answer
         $('qzCheckInput').click();
     }
 
-    async function checkAnswersFromPhoto(file) {
+    async function checkAnswersFromPhoto(files) {
         const quiz = quizzes.find(q => q.id === qz.checkingId);
         if (!quiz) return;
-        let photo;
+        const photos = [];
         try {
-            const img = await loadImageFile(file);
-            photo = compressImageSource(img, img.naturalWidth, img.naturalHeight, 1600, 0.8);
-        } catch (e) { notify('Could not read that photo. Try another one.'); return; }
+            for (const file of files.slice(0, QZ_MAX_PHOTOS)) {
+                const img = await loadImageFile(file);
+                photos.push(compressImageSource(img, img.naturalWidth, img.naturalHeight, 1600, 0.8));
+            }
+        } catch (e) { notify('Could not read a photo. Try another one.'); return; }
 
         const n = quiz.questions.length;
         const types = quiz.questions.map((q, i) => `Q${i + 1}: ${q.type === 'integer' ? 'number' : 'MCQ letter A-D'}`).join(', ');
-        const prompt = `This photo shows a student's answers to ${n} questions numbered Q1 to Q${n} (${types}). Read the answer the student marked or wrote for each. For MCQ give only the letter A, B, C or D. For a number give only the number. Use "" if unanswered or unreadable. Reply ONLY with JSON: {"answers":["B","42",""]} with exactly ${n} entries in order.`;
+        const prompt = `${photos.length > 1 ? 'These photos (in order) show' : 'This photo shows'} a student's answers to ${n} questions numbered Q1 to Q${n} (${types}). Read the answer the student marked or wrote for each. For MCQ give only the letter A, B, C or D. For a number give only the number. Use "" if unanswered or unreadable. Reply ONLY with JSON: {"answers":["B","42",""]} with exactly ${n} entries in order.`;
 
         const job = startAiJob({
             mode: 'quiz',
@@ -2791,7 +2886,7 @@ Rules: an MCQ has exactly 4 distinct options. Use "integer" only when the answer
             for (let attempt = 0; attempt < 2 && !answers; attempt++) {
                 const data = await callGemini({
                     model: VISION_MODEL,
-                    parts: [{ text: prompt }, { inline_data: { mime_type: photo.mimeType, data: photo.base64 } }],
+                    parts: [{ text: prompt }, ...photos.map(ph => ({ inline_data: { mime_type: ph.mimeType, data: ph.base64 } }))],
                     config: { responseMimeType: 'application/json', temperature: 0, maxOutputTokens: 150 + n * 14, thinkingConfig: { thinkingBudget: 0 } },
                     signal: job.signal
                 });
@@ -2848,7 +2943,6 @@ Rules: an MCQ has exactly 4 distinct options. Use "integer" only when the answer
                         <div class="history-item-meta"><span>⏱️ ${quizDateTime(q.createdAt).time}</span><span>${q.questions.length} Items · ${q.format === 'image' ? 'Sheet' : 'Quiz'}</span></div>
                         <div class="history-item-title">${escapeHtml(q.title)}</div>
                         <div class="history-item-preview">${escapeHtml(status)}</div>
-                        <button type="button" class="hist-del" title="Delete quiz" aria-label="Delete quiz" onclick="event.stopPropagation(); deleteQuiz('${q.id}')"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/></svg></button>
                     </div>`;
             });
             html += '</div>';
@@ -2863,17 +2957,6 @@ Rules: an MCQ has exactly 4 distinct options. Use "integer" only when the answer
         renderQuizHome();
         toggleHistory();
         window.scrollTo(0, 0);
-    }
-
-    function deleteQuiz(id) {
-        if (!confirm('Delete this quiz?')) return;
-        if (qz.play && qz.play.id === id) { stopTimer(); qz.play = null; }
-        quizzes = quizzes.filter(q => q.id !== id);
-        sheetsDel(id);
-        if (qz.activeId === id) qz.activeId = quizzes[0] ? quizzes[0].id : null;
-        persistQuizzes();
-        renderQuizHome();
-        renderHistory();
     }
 
     // ═══ DICTIONARY ═══
